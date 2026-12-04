@@ -56,5 +56,3 @@ fn stamina_gives_fifteen_health_a_point_above_twenty() {
         health(&reference)
     );
 }
-
-

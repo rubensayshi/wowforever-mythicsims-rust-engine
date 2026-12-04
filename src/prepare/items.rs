@@ -2,7 +2,7 @@
 //! and the equipment a request equips.
 
 use crate::contracts::request::{Message, Value};
-use crate::data::{self, CLIENT_ITEMS, ENCHANTS, ITEMS, LIVE_ITEMS, RANDOM_SUFFIXES};
+use crate::data::{self, CLIENT_ITEMS, ENCHANTS, ITEMS, LIVE_ITEMS, RANDOM_SUFFIXES, SITE_ITEMS};
 
 use super::sim::Rules;
 use super::stats::{Stat, Stats};
@@ -168,6 +168,42 @@ pub(crate) fn stats_from_map(message: &Message, field: &str) -> Stats {
     out
 }
 
+thread_local! {
+    /// The items the player being prepared brings in its request's `database`, read before every
+    /// table: stat-only rows a caller builds itself (a test weapon, an item with another source's
+    /// stats). Set by [`set_request_items`] for each player.
+    static REQUEST_ITEMS: std::cell::RefCell<std::collections::HashMap<i32, std::rc::Rc<Message>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// Go `addToDatabase` for a player's `database`, items only: the rows [`database_item_under`]
+/// reads first while this player is prepared. Any other part of a player database is refused.
+pub(crate) fn set_request_items(database: Option<&Message>) -> Result<(), Refusal> {
+    let mut rows = std::collections::HashMap::new();
+    if let Some(database) = database {
+        for field in [
+            "enchants",
+            "gems",
+            "random_suffixes",
+            "consumables",
+            "spell_effects",
+            "item_effect_rand_prop_points",
+        ] {
+            if !database.messages(field).is_empty() {
+                return Err(Refusal::new(
+                    "request",
+                    format!("a player database with {field} is unsupported; only items are"),
+                ));
+            }
+        }
+        for item in database.messages("items") {
+            rows.insert(item.i32("id"), std::rc::Rc::new(item.clone()));
+        }
+    }
+    REQUEST_ITEMS.with(|items| *items.borrow_mut() = rows);
+    Ok(())
+}
+
 /// Go `GetItemByID` with `ItemFromProto`: the database item without per-instance data.
 pub(crate) fn database_item(id: i32) -> Option<Item> {
     let row = data::proto_row(&ITEMS, "proto.SimItem", i64::from(id))?;
@@ -179,8 +215,14 @@ pub(crate) fn database_item(id: i32) -> Option<Item> {
 /// also know the equippable items of the live client that the reference database lacks
 /// (`data/forever-client-items.jsonl`), the low level gear a leveling character wears.
 pub(crate) fn database_item_under(id: i32, rules: Rules) -> Option<Item> {
+    if let Some(row) = REQUEST_ITEMS.with(|items| items.borrow().get(&id).cloned()) {
+        return Some(item_from_row(row));
+    }
     if rules != Rules::Forever {
         return database_item(id);
+    }
+    if let Some(row) = data::proto_row(&SITE_ITEMS, "proto.SimItem", i64::from(id)) {
+        return Some(item_from_row(row));
     }
     if let Some(row) = data::proto_row(&LIVE_ITEMS, "proto.SimItem", i64::from(id)) {
         return Some(item_from_row(row));

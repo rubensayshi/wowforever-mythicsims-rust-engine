@@ -89,6 +89,10 @@ table!(CLIENT_ITEM_BONUSES, "forever-client-item-bonuses.jsonl");
 // The live client's rows for items whose ITEMS row the live game has since changed, read before
 // ITEMS under Forever's rules (`src/prepare/items.rs`).
 table!(LIVE_ITEMS, "forever-live-items.jsonl");
+// foreverchanges.pro's stats for the items whose site tooltip differs from the row the engine would
+// read, read first under Forever's rules (`tools/rust_site_items.py` in the hybrid project,
+// `src/prepare/items.rs`).
+table!(SITE_ITEMS, "forever-site-items.jsonl");
 // The creature type bonuses of reference items whose live tooltip states them, which an item row
 // cannot state (`tools/rust_live_items.py`, `src/prepare/forever_items.rs`).
 table!(LIVE_ITEM_BONUSES, "forever-live-item-bonuses.jsonl");

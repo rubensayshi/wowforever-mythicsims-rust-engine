@@ -57,6 +57,7 @@ pub(crate) mod itemhelpers;
 pub(crate) mod items;
 pub(crate) mod items_registry;
 pub(crate) mod level_gap;
+pub(crate) mod level_table;
 pub(crate) mod levels;
 pub(crate) mod major_cooldown;
 pub(crate) mod mp5_sources;
@@ -178,7 +179,7 @@ pub(crate) fn prepare_json_raid(
     if let Some(reason) = levels::level_refusal(
         &first_player_class(request.message()),
         character.level,
-        character.sheet.is_some(),
+        character.sheet.is_some() || character.table.is_some(),
     ) {
         return Err(PrepareError::Refused(Refusal::new(
             "level_unsupported",
@@ -186,8 +187,10 @@ pub(crate) fn prepare_json_raid(
         )));
     }
     if character.level != levels::MAX_LEVEL {
-        if let Some(sheet) = character.sheet.clone() {
-            let (calibration, first) = calibrate_level(bytes, &character, &sheet, scenario, rules)?;
+        if character.sheet.is_some() || character.table.is_some() {
+            let sheet = character.sheet.clone();
+            let (calibration, first) =
+                calibrate_level(bytes, &character, sheet.as_ref(), scenario, rules)?;
             character.calibration = calibration;
             // Every unlearned spell is known from the start of the real pass, so each export of
             // a spell, the item swap's included, flags it alike.
@@ -219,18 +222,21 @@ pub(crate) fn prepare_json_raid(
 
 /// A levelling character's calibration ([`levels::calibrate`]): the request prepared once with
 /// no buffs or consumables, in the gear the sheet was read in, its player's stats read against
-/// the sheet.
+/// the sheet. A character without a sheet, on the level table ([`level_table`]), has nothing to
+/// solve: the first pass only finds what it has not learned.
 fn calibrate_level(
     bytes: &[u8],
     character: &levels::Character,
-    sheet: &levels::Sheet,
+    sheet: Option<&levels::Sheet>,
     scenario: &str,
     rules: Rules,
 ) -> Result<(levels::Calibration, levels::Character), PrepareError> {
     let mut value: serde_json::Value =
         serde_json::from_slice(bytes).map_err(|err| PrepareError::Invalid(err.to_string()))?;
     without_buffs(&mut value);
-    in_sheet_gear(&mut value);
+    if sheet.is_some() {
+        in_sheet_gear(&mut value);
+    }
     let bare = serde_json::to_vec(&value).map_err(|err| PrepareError::Fault(err.to_string()))?;
     let mut request = Request::from_json(&bare).map_err(PrepareError::Invalid)?;
     if rules == Rules::Forever {
@@ -283,6 +289,9 @@ fn calibrate_level(
             Some((id, kind))
         })
         .collect();
+    let Some(sheet) = sheet else {
+        return Ok((levels::Calibration::default(), first));
+    };
     let stats_of = |value: &serde_json::Value| {
         let mut stats = stats::Stats::default();
         for stat in stats::Stat::ALL {

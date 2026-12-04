@@ -319,12 +319,7 @@ impl Sim {
         player: &Message,
         area_types: &[String],
     ) -> Result<UnitId, Refusal> {
-        if player.has("database") {
-            return Err(Refusal::new(
-                "request",
-                "a player database is unsupported".to_string(),
-            ));
-        }
+        items::set_request_items(player.message("database"))?;
         let index = party_index * 5 + player_index;
         let name = player.str("name").to_string();
         let mut unit = Unit::new(UnitType::Player, format!("{} (#{})", name, index + 1));

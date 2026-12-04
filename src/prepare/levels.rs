@@ -13,6 +13,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
+use super::level_table::{level_row, LevelRow};
 use super::spelldata::Spell;
 use super::stats::{Stat, Stats};
 use crate::contracts::request::Message;
@@ -87,6 +88,9 @@ pub(crate) struct Character {
     pub known_spells: Option<BTreeSet<i32>>,
     /// Its character sheet, when the export carried it.
     pub sheet: Option<Sheet>,
+    /// Below 60 without a sheet: its class's level table rows at its level and at 60
+    /// ([`super::level_table`]), which move the level 60 base stats instead of a sheet.
+    pub table: Option<(LevelRow, LevelRow)>,
     /// What its sheet says about the numbers the engine has for level 60 only ([`calibrate`]).
     pub calibration: Calibration,
     /// Every rank of each ladder preparation asked for that the character knows none of
@@ -190,12 +194,18 @@ impl Character {
             .into_iter()
             .filter_map(|id| i32::try_from(id).ok())
             .collect();
+        let sheet = player
+            .message("character_sheet")
+            .and_then(Sheet::from_message);
+        let class = player.enum_name("class");
+        let table = (level != MAX_LEVEL && sheet.is_none())
+            .then(|| Some((level_row(&class, level)?, level_row(&class, MAX_LEVEL)?)))
+            .flatten();
         Character {
             level,
             known_spells: (!spells.is_empty()).then_some(spells),
-            sheet: player
-                .message("character_sheet")
-                .and_then(Sheet::from_message),
+            sheet,
+            table,
             calibration: Calibration::default(),
             unlearned: BTreeSet::new(),
             known_as: std::collections::BTreeMap::new(),
@@ -462,6 +472,14 @@ pub(crate) fn base_stats_at_level(stats: &mut Stats) {
             for (stat, value) in ATTRIBUTES.iter().zip(sheet.base) {
                 stats[*stat] = value;
             }
+        } else if let Some((at, top)) = &character.table {
+            for (i, stat) in ATTRIBUTES.iter().enumerate() {
+                stats[*stat] += at.attributes[i] - top.attributes[i];
+            }
+            stats[Stat::Health] += at.health - top.health;
+            if stats[Stat::Mana] > 0.0 {
+                stats[Stat::Mana] += at.mana - top.mana;
+            }
         }
         for stat in [Stat::AttackPower, Stat::RangedAttackPower] {
             let at_60 = stats[stat];
@@ -565,6 +583,7 @@ pub(crate) fn crit_per_agility(at_60: f64) -> f64 {
             .borrow()
             .calibration
             .crit_per_agility
+            .or_else(|| current.borrow().table.map(|(at, _)| at.crit_per_agility))
             .unwrap_or(at_60)
     })
 }
@@ -576,6 +595,13 @@ pub(crate) fn crit_per_intellect(at_60: f64) -> f64 {
             .borrow()
             .calibration
             .crit_per_intellect
+            .or_else(|| {
+                current
+                    .borrow()
+                    .table
+                    .map(|(at, _)| at.crit_per_intellect)
+                    .filter(|k| *k > 0.0)
+            })
             .unwrap_or(at_60)
     })
 }
