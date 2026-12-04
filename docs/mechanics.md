@@ -1447,6 +1447,15 @@ the Go goldens and exporter uses. The departures:
     times as much damage to Dragonkin." is the row's second effect, a dummy of 2 (SpellEffect
     1324263, client 1.60.1.70938), applied as Lightcrest Hammer's against Undead is
     (`CREATURE_TYPE_DAMAGE_ITEMS`).
+- Blizzard's WoW Forever hotfixes of 1 December 2026 (`tests/forever_hotfixes_20261201.rs`):
+  - "Stamina now provides 15 health per point (was 10 health per point) of Stamina above 20
+    points of Stamina." A player's health is 20 plus 15 a point above 20; a levelling sheet's
+    base health is solved at the same rate. Pets keep 10: their health plays no part in a fight.
+    Ported on `local/fixes` from upstream `7eee1bdb` (its Mage and Succubus changes are not).
+  - Not modelled: health from bandages, food and healing potions and mana from drinks (heals
+    on the player are not simulated and drinks are seated), enemy damage in dungeons (the
+    request sets the target's damage), item class lists and unique categories (the application
+    picks the gear) and the Plated Armorfish food, which the consumable table lacks.
 - Heroic Strike, Cleave and Slam add whole numbers of flat threat, from Forever combat logs on
   client 1.60.1.70862 (8 November 2026). Heroic Strike ranks 1 to 4 add 17, 28, 40 and 60 (Rank
   4 measured at 60.08 over 104 clean readings, Rank 3 at 39.99) and ranks 5 and up 2.5 a spell
