@@ -483,6 +483,7 @@ fn apply_hand_written_item(env: &mut Environment, item: i32) -> Result<bool, Ref
         13204 => puncture_armor(env, 13204, "Bashguuder"),
         13286 => puncture_armor(env, 13286, "Rivenspike"),
         871 => flurry_axe(env),
+        THRASH_BLADE if env.sim.rules == super::sim::Rules::Forever => thrash_blade(env),
         6622 => weapon_proc_aura(env, 6622, "Sword of Zeal", 1.8, 8191),
         13246 => weapon_proc_aura(env, 13246, "Argent Avenger", 1.0, 17352),
         _ => {
@@ -657,6 +658,36 @@ fn flurry_axe(env: &mut Environment) {
             unit,
             SpellConfig {
                 action_id: ActionId::spell(18797),
+                spell_school: school::PHYSICAL,
+                proc_mask: ProcMask::EMPTY,
+                ..SpellConfig::default()
+            },
+        )
+    });
+}
+
+/// Thrash Blade.
+pub(crate) const THRASH_BLADE: i32 = 17_705;
+/// Thrash, the spell whose effect is Thrash Blade's extra attack.
+pub(crate) const THRASH: i32 = 21_919;
+
+/// Under Forever's rules, the items [`apply_hand_written_item`] registers that the reference
+/// gives no effect.
+pub(crate) fn has_forever_hand_written_item(item: i32) -> bool {
+    item == THRASH_BLADE
+}
+
+/// Thrash Blade, "Chance on hit: Grants an extra attack on your next swing.": the client's row
+/// for Thrash (21919) states no rate, so the reference registers nothing. Under Forever's rules it
+/// is Flurry Axe's extra attack at Flurry Axe's measured 1.65 a minute (a guess: both weapons'
+/// tooltips read the same).
+fn thrash_blade(env: &mut Environment) {
+    create_weapon_proc_spell(env, THRASH_BLADE, "Thrash Blade", 1.65, |env| {
+        let unit = env.player;
+        env.sim.get_or_register_spell(
+            unit,
+            SpellConfig {
+                action_id: ActionId::spell(THRASH),
                 spell_school: school::PHYSICAL,
                 proc_mask: ProcMask::EMPTY,
                 ..SpellConfig::default()

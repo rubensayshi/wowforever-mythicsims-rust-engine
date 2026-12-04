@@ -2646,23 +2646,31 @@ fn proc_oil_effects(env: &Environment, unrepresented: &mut Vec<String>) -> Vec<V
 /// weapon_procs.go `flurryAxeEffects`: common/forever/items_weapons.go Flurry Axe: a weapon proc
 /// on landed hits, at the weapon's proc manager, that casts a spell whose effect is one extra main
 /// hand attack at once (`AutoAttacks.ExtraMHAttack`). The spell deals nothing of its own.
+/// Under Forever's rules Thrash Blade's Thrash is the same (`forever_items::thrash_blade`).
 fn flurry_axe_effects(env: &Environment, unrepresented: &mut Vec<String>) -> Vec<Value> {
-    let Some(aura) = aura_named(env, "Flurry Axe Proc") else {
-        return Vec::new();
-    };
-    let position = spell_position(env, &ActionId::spell(18797));
-    let a = env.sim.aura(aura);
-    let (Some(position), Some(dpm), false) = (position, a.dpm.as_ref(), a.icd.is_some()) else {
-        unrepresented.push("Flurry Axe's proc has no proc manager or spell".to_string());
-        return Vec::new();
-    };
-    let chances = dpm_chances(env, dpm, |spell| {
-        !spell.flags.matches(SpellFlag::SUPPRESS_WEAPON_PROCS)
-    });
-    vec![json!({
-        "kind": "extra_attack_proc", "trigger_aura": a.label, "proc_chance": 1.0, "attacks": 1,
-        "chances": chances, "spell": position,
-    })]
+    let mut effects = Vec::new();
+    for (name, spell) in [
+        ("Flurry Axe", 18797),
+        ("Thrash Blade", super::forever_items::THRASH),
+    ] {
+        let Some(aura) = aura_named(env, &format!("{name} Proc")) else {
+            continue;
+        };
+        let position = spell_position(env, &ActionId::spell(spell));
+        let a = env.sim.aura(aura);
+        let (Some(position), Some(dpm), false) = (position, a.dpm.as_ref(), a.icd.is_some()) else {
+            unrepresented.push(format!("{name}'s proc has no proc manager or spell"));
+            continue;
+        };
+        let chances = dpm_chances(env, dpm, |spell| {
+            !spell.flags.matches(SpellFlag::SUPPRESS_WEAPON_PROCS)
+        });
+        effects.push(json!({
+            "kind": "extra_attack_proc", "trigger_aura": a.label, "proc_chance": 1.0, "attacks": 1,
+            "chances": chances, "spell": position,
+        }));
+    }
+    effects
 }
 
 /// weapon_procs.go `weaponAuraProcAuras`: common/forever/items_weapons.go Sword of Zeal and

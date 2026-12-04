@@ -37,6 +37,16 @@
 //!   (9784) deals a roll of 10 with a variance of 0.4, Mithril Shield Spike (9782) 18 with a
 //!   variance of 0.22 and Thorium Shield Spike (16624) 25 with a variance of 0.4, every time the
 //!   wearer blocks, as the Girdle's does.
+//! - Aegis of the Scarlet Commander (7726), Scarlet Retribution (1293539): "Deals 13 to 15 Holy
+//!   damage every time you block." The Girdle's shape: a proc trigger damage aura (43) on melee
+//!   and ranged hits taken (ProcFlags 680), a ProcChance of 100 and a 5 sec spell cooldown, 14
+//!   Holy with a variance of 0.2. Every block deals the roll to the attacker, at most once in
+//!   5 sec.
+//! - Crest of Retribution (13375): "Deals 6 to 38 Physical damage every time you block." Its
+//!   equip spell 17495 is a proc trigger spell aura (42) on the same hits, ProcChance 100 and no
+//!   cooldown, that casts 17496: School Damage, 22 Physical with a variance of 1.5. Every block
+//!   casts it on the attacker. The live item row carries 17496 as a plain proc with no outcome;
+//!   the tooltip's "every time you block" is the outcome.
 //! - Force of Will (11810): its equip spell 15594 triggers 15595 when the wearer is struck by a
 //!   melee hit that lands: ProcChance 100 (ProcChanceSource 3, no stated rate, which the decision
 //!   reads as the rate) and a 30 sec ProcCategoryRecovery in the client's SpellAuraOptions
@@ -89,6 +99,13 @@ const ZEALOT_TRIGGER: i32 = 1_294_668;
 const ZEALOTRY: i32 = 1_294_666;
 /// Shield Spike.
 const SHIELD_SPIKE: i32 = 1_308_777;
+/// Aegis of the Scarlet Commander and its Scarlet Retribution.
+pub(crate) const AEGIS_OF_THE_SCARLET_COMMANDER: i32 = 7_726;
+const SCARLET_RETRIBUTION: i32 = 1_293_539;
+/// Crest of Retribution, its equip spell and the damage spell that casts.
+pub(crate) const CREST_OF_RETRIBUTION: i32 = 13_375;
+const CREST_TRIGGER: i32 = 17_495;
+const CREST_DAMAGE: i32 = 17_496;
 /// Force of Will.
 pub(crate) const FORCE_OF_WILL: i32 = 11_810;
 /// Force of Will's equip spell and the damage taken buff it triggers.
@@ -115,6 +132,8 @@ const KROLDOK_4_LABEL: &str = "Krol'dok Battlegear 4P";
 const KROLDOK_5_LABEL: &str = "Krol'dok Battlegear 5P";
 const ZEALOT_PLATE_LABEL: &str = "Zealot Plate";
 const GIRDLE_LABEL: &str = "Girdle of Extracted Answers";
+const AEGIS_LABEL: &str = "Aegis of the Scarlet Commander";
+const CREST_LABEL: &str = "Crest of Retribution";
 const FORCE_OF_WILL_LABEL: &str = "Force of Will Trigger";
 const MARK_OF_THE_CHOSEN_LABEL: &str = "Mark of the Chosen Trigger";
 /// The stacking buff Ogre Dominance applies.
@@ -127,7 +146,12 @@ const MARK_OF_THE_CHOSEN_AURA: &str = "Mark of the Chosen";
 pub(crate) fn has_item_effect(item: i32) -> bool {
     matches!(
         item,
-        ZEALOT_PLATE | GIRDLE_OF_EXTRACTED_ANSWERS | FORCE_OF_WILL | MARK_OF_THE_CHOSEN
+        ZEALOT_PLATE
+            | GIRDLE_OF_EXTRACTED_ANSWERS
+            | AEGIS_OF_THE_SCARLET_COMMANDER
+            | CREST_OF_RETRIBUTION
+            | FORCE_OF_WILL
+            | MARK_OF_THE_CHOSEN
     )
 }
 
@@ -139,16 +163,33 @@ pub(crate) fn apply_item(env: &mut Environment, item: i32) -> bool {
             env,
             SHIELD_SPIKE,
             GIRDLE_LABEL,
-            EffectSource {
-                id: GIRDLE_OF_EXTRACTED_ANSWERS,
-                is_enchant: false,
-            },
+            item_source(GIRDLE_OF_EXTRACTED_ANSWERS),
+        ),
+        AEGIS_OF_THE_SCARLET_COMMANDER => shield_spike(
+            env,
+            SCARLET_RETRIBUTION,
+            AEGIS_LABEL,
+            item_source(AEGIS_OF_THE_SCARLET_COMMANDER),
+        ),
+        CREST_OF_RETRIBUTION => block_damage(
+            env,
+            CREST_TRIGGER,
+            CREST_DAMAGE,
+            CREST_LABEL,
+            item_source(CREST_OF_RETRIBUTION),
         ),
         FORCE_OF_WILL => force_of_will(env),
         MARK_OF_THE_CHOSEN => mark_of_the_chosen(env),
         _ => return false,
     }
     true
+}
+
+fn item_source(id: i32) -> EffectSource {
+    EffectSource {
+        id,
+        is_enchant: false,
+    }
 }
 
 /// The enchants of this module, applied under Forever's rules.
@@ -236,9 +277,22 @@ fn zealot_plate(env: &mut Environment) {
 /// Girdle of Extracted Answers and the shield spike enchants: the spell that deals the row's
 /// damage, and the listener on the item or enchant that casts it on the attacker on a block.
 fn shield_spike(env: &mut Environment, spell: i32, label: &str, source: EffectSource) {
+    block_damage(env, spell, spell, label, source);
+}
+
+/// A row that deals damage on a block: the spell that deals `damage`'s roll, and the listener on
+/// the item or enchant that casts it on the attacker when `trigger`'s hits are blocked. A proc
+/// trigger damage aura is both rows; Crest of Retribution's trigger casts a damage row of its own.
+fn block_damage(
+    env: &mut Environment,
+    trigger: i32,
+    damage: i32,
+    label: &str,
+    source: EffectSource,
+) {
     let unit = env.player;
-    let row = must_find(spell);
-    let config = spell_data_proc_damage_spell(env, row, true);
+    let row = must_find(trigger);
+    let config = spell_data_proc_damage_spell(env, must_find(damage), true);
     env.sim.register_spell(unit, config);
     let mut listener = proc_trigger(&env.sim, Some(unit), row, &[]);
     listener.name = label.to_string();
@@ -367,6 +421,8 @@ pub(crate) fn export_effects(env: &Environment) -> Vec<Value> {
         KROLDOK_5_LABEL,
         ZEALOT_PLATE_LABEL,
         GIRDLE_LABEL,
+        AEGIS_LABEL,
+        CREST_LABEL,
         FORCE_OF_WILL_LABEL,
         MARK_OF_THE_CHOSEN_LABEL,
     ]
@@ -382,6 +438,8 @@ pub(crate) fn export_effects(env: &Environment) -> Vec<Value> {
                 KROLDOK_5_LABEL => Some(ogre_dominance_effect(env, aura)),
                 ZEALOT_PLATE_LABEL => Some(zealot_plate_effect(env, aura)),
                 GIRDLE_LABEL => shield_spike_effect(env, aura, SHIELD_SPIKE),
+                AEGIS_LABEL => shield_spike_effect(env, aura, SCARLET_RETRIBUTION),
+                CREST_LABEL => shield_spike_effect(env, aura, CREST_DAMAGE),
                 FORCE_OF_WILL_LABEL => Some(force_of_will_effect(env, aura)),
                 MARK_OF_THE_CHOSEN_LABEL => Some(mark_of_the_chosen_effect(env, aura)),
                 _ => SHIELD_SPIKE_ENCHANTS
@@ -475,13 +533,14 @@ fn zealot_plate_effect(env: &Environment, aura: AuraId) -> Value {
     })
 }
 
-/// `spell_data_damage_proc` for a shield spike: a block deals the row's roll to the attacker.
+/// `spell_data_damage_proc` for a block's damage: a block deals the damage row's roll (a proc
+/// trigger damage aura or a School Damage effect) to the attacker.
 fn shield_spike_effect(env: &Environment, aura: AuraId, spell: i32) -> Option<Value> {
     let position = position_of(env, spell)?;
-    let damage = must_find(spell)
-        .effects
-        .iter()
-        .find(|effect| effect.aura == super::dbcenums::A_PROC_TRIGGER_DAMAGE)?;
+    let damage = must_find(spell).effects.iter().find(|effect| {
+        effect.aura == super::dbcenums::A_PROC_TRIGGER_DAMAGE
+            || effect.effect_type == super::dbcenums::E_SCHOOL_DAMAGE
+    })?;
     let level = env.sim.unit(env.player).level;
     Some(json!({
         "kind": "spell_data_damage_proc", "trigger_aura": env.sim.aura(aura).label,
