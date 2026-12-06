@@ -1,7 +1,7 @@
 //! Thrash Blade (17705), "Chance on hit: Grants an extra attack on your next swing." (4 December
 //! 2026): the client's row for Thrash (21919) states no rate, so the reference registers
-//! nothing. Under Forever's rules it is Flurry Axe's extra attack at Flurry Axe's measured 1.65
-//! a minute (a guess), as the hybrid project's Go engine had it.
+//! nothing. Under Forever's rules it is Flurry Axe's extra attack at 1.0 a minute, the rate
+//! Forever's combat logs show (6 December 2026: about 4% of landed main-hand hits).
 
 use forever_engine::{prepare_json_with, Rules};
 use serde_json::{json, Value};
@@ -38,7 +38,13 @@ fn extra_attack(rules: Rules) -> Option<Value> {
 fn thrash_blade_grants_an_extra_attack_under_forevers_rules() {
     let proc = extra_attack(Rules::Forever).expect("no extra attack proc");
     assert_eq!(proc["attacks"], 1);
-    assert!(!proc["chances"].as_array().unwrap().is_empty(), "{proc}");
+    let chances = proc["chances"].as_array().unwrap();
+    assert!(!chances.is_empty(), "{proc}");
+    // 1.0 a minute at the blade's 2.7 s speed is 4.5% a hit.
+    for chance in chances {
+        let chance = chance["chance"].as_f64().unwrap();
+        assert!((chance - 2.7 / 60.0).abs() < 1e-9, "{proc}");
+    }
 }
 
 #[test]

@@ -679,10 +679,14 @@ pub(crate) fn has_forever_hand_written_item(item: i32) -> bool {
 
 /// Thrash Blade, "Chance on hit: Grants an extra attack on your next swing.": the client's row
 /// for Thrash (21919) states no rate, so the reference registers nothing. Under Forever's rules it
-/// is Flurry Axe's extra attack at Flurry Axe's measured 1.65 a minute (a guess: both weapons'
-/// tooltips read the same).
+/// is Flurry Axe's extra attack at the rate Forever's combat logs show: about 4% of landed
+/// main-hand hits, 1.0 a minute at its 2.7 s speed (wowsims/forever's evidence EV-0022, EV-0001
+/// and EV-0002: 61 procs in 1,425 hits, 0.95 a minute; single-target Whirlwind 48 in 1,175 and
+/// Cleave 37 in 940).
+pub(crate) const THRASH_BLADE_PPM: f64 = 1.0;
+
 fn thrash_blade(env: &mut Environment) {
-    create_weapon_proc_spell(env, THRASH_BLADE, "Thrash Blade", 1.65, |env| {
+    create_weapon_proc_spell(env, THRASH_BLADE, "Thrash Blade", THRASH_BLADE_PPM, |env| {
         let unit = env.player;
         env.sim.get_or_register_spell(
             unit,
