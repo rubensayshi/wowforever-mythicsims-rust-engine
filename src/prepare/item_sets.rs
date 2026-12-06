@@ -70,6 +70,7 @@ fn set_bonuses(
     go_sets: &[ItemSetRow],
     ours: &[&'static ItemSet],
     items: &[(i32, &str, i32)],
+    forever: bool,
 ) -> Result<Vec<SetBonus>, Refusal> {
     let mut counts = vec![0; go_sets.len()];
     let mut active = Vec::new();
@@ -82,7 +83,15 @@ fn set_bonuses(
         };
         counts[index] += 1;
         let pieces = counts[index];
-        if !go_set.bonus_pieces.contains(&pieces) {
+        // Under Forever's rules a bonus our module defines at a count the reference's row lacks
+        // also applies: Forever's Battlegear of Heroism (client set 1778) has a 3 piece bonus
+        // Classic's row does not. The reference's rules keep Go's counts.
+        let ours_at_count = forever && ours.iter().any(|set| {
+            set.name == go_set.name
+                && set.id == go_set.id
+                && set.bonuses.iter().any(|(count, _)| *count == pieces)
+        });
+        if !go_set.bonus_pieces.contains(&pieces) && !ours_at_count {
             continue;
         }
         let implemented = ours
@@ -220,7 +229,8 @@ pub(crate) fn apply_item_set_bonus_effects(env: &mut Environment) -> Result<(), 
     } else {
         Vec::new()
     };
-    let mut bonuses = set_bonuses(&tables().item_sets, &implemented_sets(), &items)?;
+    let forever = env.rules == super::sim::Rules::Forever;
+    let mut bonuses = set_bonuses(&tables().item_sets, &implemented_sets(), &items, forever)?;
     bonuses.extend(client);
     for bonus in bonuses {
         if !bonus.set.required_profession.is_empty()
@@ -297,7 +307,7 @@ mod tests {
             (7, "Alpha", 3),
             (7, "Alpha", 4),
         ];
-        let active = set_bonuses(&go, &ours(), &items).expect("implemented");
+        let active = set_bonuses(&go, &ours(), &items, false).expect("implemented");
         let reached: Vec<(&str, i32)> = active.iter().map(|b| (b.set.name, b.pieces)).collect();
         assert_eq!(reached, [("Alpha", 2)]);
     }
@@ -306,7 +316,7 @@ mod tests {
     fn a_set_id_counts_sets_of_different_names_together() {
         let go = [set(7, "Alpha", "", &[2])];
         let items = [(7, "Alpha", 1), (7, "Alpha Variant", 2)];
-        let active = set_bonuses(&go, &ours(), &items).expect("implemented");
+        let active = set_bonuses(&go, &ours(), &items, false).expect("implemented");
         assert_eq!(active.len(), 1);
     }
 
@@ -314,7 +324,7 @@ mod tests {
     fn a_set_without_an_id_is_found_by_name_or_alternative_name() {
         let go = [set(0, "Beta", "Beta Alt", &[3])];
         let items = [(0, "Beta", 1), (0, "Beta Alt", 2), (0, "Beta", 3)];
-        let active = set_bonuses(&go, &ours(), &items).expect("implemented");
+        let active = set_bonuses(&go, &ours(), &items, false).expect("implemented");
         assert_eq!(active.len(), 1);
         assert_eq!(active[0].pieces, 3);
     }
@@ -323,7 +333,7 @@ mod tests {
     fn items_of_an_unregistered_set_count_for_nothing() {
         let go = [set(7, "Alpha", "", &[2])];
         let items = [(9, "Gamma", 1), (9, "Gamma", 2), (9, "Gamma", 3)];
-        assert!(set_bonuses(&go, &ours(), &items)
+        assert!(set_bonuses(&go, &ours(), &items, false)
             .expect("nothing reached")
             .is_empty());
     }
@@ -332,11 +342,11 @@ mod tests {
     fn a_registered_set_nobody_implements_refuses_once_its_bonus_is_reached() {
         let go = [set(11, "Gamma", "", &[2, 3])];
         let one = [(11, "Gamma", 1)];
-        assert!(set_bonuses(&go, &ours(), &one)
+        assert!(set_bonuses(&go, &ours(), &one, false)
             .expect("no bonus yet")
             .is_empty());
         let two = [(11, "Gamma", 1), (11, "Gamma", 2)];
-        let refusal = match set_bonuses(&go, &ours(), &two) {
+        let refusal = match set_bonuses(&go, &ours(), &two, false) {
             Err(refusal) => refusal,
             Ok(_) => panic!("a bonus nobody implements must refuse"),
         };
@@ -399,6 +409,6 @@ mod tests {
     fn a_bonus_the_module_lacks_for_a_reached_count_refuses() {
         let go = [set(7, "Alpha", "", &[2, 3])];
         let items = [(7, "Alpha", 1), (7, "Alpha", 2), (7, "Alpha", 3)];
-        assert!(set_bonuses(&go, &ours(), &items).is_err());
+        assert!(set_bonuses(&go, &ours(), &items, false).is_err());
     }
 }

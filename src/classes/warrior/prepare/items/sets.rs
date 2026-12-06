@@ -302,6 +302,11 @@ fn battlegear_of_heroism_2(env: &mut Environment, aura: AuraId) {
     env.sim.attach_stats_buff(aura, stats);
 }
 
+/// Restores 15 health per 5 sec (Forever's set 1778, spell 21347; Classic's set 511 has no
+/// 3 piece bonus). The aura only carries the name: the export gives it the regeneration as a
+/// `health_regen_aura`, as Runeblade of Baron Rivendare's Unholy Aura.
+fn battlegear_of_heroism_3(_env: &mut Environment, _aura: AuraId) {}
+
 /// Chance on melee attack to heal for 88 to 132, and in Forever to return 10 Rage.
 fn battlegear_of_heroism_4(env: &mut Environment, aura: AuraId) {
     let unit = env.player;
@@ -433,6 +438,7 @@ pub(crate) static ITEM_SETS: &[ItemSet] = &[
         "Battlegear of Heroism",
         &[
             (2, battlegear_of_heroism_2),
+            (3, battlegear_of_heroism_3),
             (4, battlegear_of_heroism_4),
             (6, battlegear_of_heroism_6),
         ],

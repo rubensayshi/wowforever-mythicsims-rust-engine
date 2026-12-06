@@ -3073,6 +3073,17 @@ pub(crate) fn gear_proc_effects(env: &Environment, unrepresented: &mut Vec<Strin
             "metrics_action_id": json!({"spell_id": 17625}),
         }));
     }
+    // Forever's Battlegear of Heroism (set 1778) 3 piece: 15 health every 5 seconds while the
+    // set holds (spell 21347). The bonus is matched by the set's name, so Classic pieces count.
+    if let Some(aura) = aura_named(env, "Battlegear of Heroism 3P")
+        .filter(|_| env.sim.rules == super::sim::Rules::Forever)
+    {
+        effects.push(json!({
+            "kind": "health_regen_aura", "aura": env.sim.aura(aura).label,
+            "period_ns": 5 * super::sim::SECOND, "health": 15.0,
+            "metrics_action_id": json!({"spell_id": 21347}),
+        }));
+    }
     // warrior items.go Battlegear of Heroism 4 piece, under Forever's rules (Go's exporter leaves
     // its listener unclaimed): Warrior's Resolve, as Battlegear of Valor's.
     if let Some(set) = aura_named(env, "Battlegear of Heroism 4P")
