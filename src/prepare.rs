@@ -6,6 +6,7 @@
 //! request it prepares must give exactly the prepared state the Go exporter writes.
 
 pub(crate) mod agent;
+pub(crate) mod announced;
 pub(crate) mod attack;
 pub(crate) mod aura_helpers;
 pub(crate) mod battle_squawk;

@@ -3,6 +3,7 @@
 
 use serde_json::{json, Value};
 
+use crate::prepare::announced;
 use crate::prepare::buffs::generated;
 use crate::prepare::common_effects::{exclusive_category_effect, SPELL_BATCH_WINDOW};
 use crate::prepare::dbcenums;
@@ -539,8 +540,12 @@ impl Warrior {
             "base_damage": overpower.damage_effect().average(level)}));
         if self.has_talent("mortal_strike") {
             let row = data.mortal_strike.highest();
-            effects.push(json!({"kind": "mortal_strike", "spell_id": row.id,
-                "base_damage": row.damage_effect().average(level)}));
+            let mut effect = json!({"kind": "mortal_strike", "spell_id": row.id,
+                "base_damage": row.damage_effect().average(level)});
+            if announced::applies(sim.rules, announced::TUNING_20261216) {
+                effect["weapon_multiplier"] = json!(1.5);
+            }
+            effects.push(effect);
         }
         if self.has_talent("spearing_strike") {
             let row = trees::spearing_strike(sim.rules);
@@ -550,8 +555,12 @@ impl Warrior {
             } else {
                 1.0
             };
-            effects.push(json!({"kind": "spearing_strike", "spell_id": row.id,
-                "weapon_share": row.effects[1].percent(), "mob_multiplier": mob_multiplier}));
+            let mut effect = json!({"kind": "spearing_strike", "spell_id": row.id,
+                "weapon_share": row.effects[1].percent(), "mob_multiplier": mob_multiplier});
+            if announced::applies(sim.rules, announced::TUNING_20261216) {
+                effect["rage_gain"] = json!(15.0);
+            }
+            effects.push(effect);
         }
         // slam.go: the client base on main hand weapon damage.
         let slam = data.slam.highest();

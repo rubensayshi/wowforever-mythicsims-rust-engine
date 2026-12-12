@@ -239,6 +239,8 @@ pub(crate) struct WarriorAgent {
     rend: Option<Rend>,
     overpower: f64,
     mortal_strike: f64,
+    /// Mortal Strike's share of normalized main hand damage (1, or 1.5 with the 16 December tuning).
+    mortal_strike_weapon: f64,
     spearing_strike: Option<SpearingStrike>,
     slam: f64,
     /// Without Improved Slam the cast stops the swings.
@@ -615,17 +617,26 @@ impl WarriorAgent {
                     });
                 }
                 Effect::Overpower { base_damage, .. } => fight.agent.overpower = *base_damage,
-                Effect::MortalStrike { base_damage, .. } => {
-                    fight.agent.mortal_strike = *base_damage
-                }
-                Effect::SpearingStrike {
-                    weapon_share,
-                    mob_multiplier,
+                Effect::MortalStrike {
+                    base_damage,
+                    weapon_multiplier,
                     ..
                 } => {
+                    fight.agent.mortal_strike = *base_damage;
+                    fight.agent.mortal_strike_weapon = *weapon_multiplier;
+                }
+                Effect::SpearingStrike {
+                    spell_id,
+                    weapon_share,
+                    mob_multiplier,
+                    rage_gain,
+                } => {
+                    let metrics = rage_metrics(&mut fight, *spell_id);
                     fight.agent.spearing_strike = Some(SpearingStrike {
                         weapon_share: *weapon_share,
                         mob_multiplier: *mob_multiplier,
+                        rage_gain: *rage_gain,
+                        metrics,
                     })
                 }
                 Effect::Slam {
@@ -1545,7 +1556,8 @@ impl Agent for WarriorAgent {
             }
             WarriorSpell::MortalStrike => {
                 let base = fight.agent.mortal_strike;
-                mortal_strike::apply(fight, spell, target, base);
+                let weapon = fight.agent.mortal_strike_weapon;
+                mortal_strike::apply(fight, spell, target, base, weapon);
             }
             WarriorSpell::SpearingStrike => {
                 let params = fight

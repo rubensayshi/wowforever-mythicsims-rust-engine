@@ -2,13 +2,14 @@
 
 use std::rc::Rc;
 
+use crate::prepare::announced;
 use crate::prepare::aura_helpers::{CallbackMask, HitOutcome, ProcTrigger};
 use crate::prepare::character::cooldown_type;
 use crate::prepare::dbcenums;
 use crate::prepare::env::Environment;
 use crate::prepare::sim::{AuraConfig, Sim, UnitId, NEVER_EXPIRES};
 use crate::prepare::spell::{
-    school, DefenseType, ProcMask, SpellConfig, SpellFlag, SpellFlag as F,
+    school, CostOptions, DefenseType, ProcMask, SpellConfig, SpellFlag, SpellFlag as F,
 };
 use crate::prepare::spell_mod::{SpellModConfig, SpellModType};
 
@@ -268,7 +269,13 @@ impl Warrior {
                 flags: F::APL | F::MELEE_METRICS,
                 class_spell_mask: masks::SPEARING_STRIKE,
                 max_range: f64::from(rank.max_range),
-                cost: rage_cost_with_refund(rank),
+                // The tuning of 16 December 2026: the strike generates its Rage on the cast
+                // (the prepared effect's rage_gain) instead of costing it.
+                cost: if announced::applies(sim.rules, announced::TUNING_20261216) {
+                    CostOptions::default()
+                } else {
+                    rage_cost_with_refund(rank)
+                },
                 cast: cast_config(rank.gcd(), true, cd),
                 damage_multiplier: 1.0,
                 threat_multiplier: 1.0,

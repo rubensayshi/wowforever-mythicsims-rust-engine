@@ -4780,6 +4780,10 @@ pub enum Effect {
     MortalStrike {
         spell_id: i32,
         base_damage: f64,
+        /// The share of normalized main hand damage: 1, or 1.5 with the tuning of 16 December
+        /// 2026 (`prepare::announced`).
+        #[serde(default = "one", skip_serializing_if = "is_one")]
+        weapon_multiplier: f64,
     },
     /// Spearing Strike: a share of normalized main hand damage, raised against giants and
     /// dragonkin.
@@ -4787,6 +4791,10 @@ pub enum Effect {
         spell_id: i32,
         weapon_share: f64,
         mob_multiplier: f64,
+        /// Rage the strike generates on its cast: 15 with the tuning of 16 December 2026, when it
+        /// stops costing Rage (`prepare::announced`).
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        rage_gain: f64,
     },
     /// Slam: a base on main hand weapon damage after its cast.
     Slam {
