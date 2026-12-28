@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       # No toolchain input: the action installs the version pinned in rust-toolchain.toml.
       - name: Install Rust from rust-toolchain.toml
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           components: rustfmt, clippy
           target: wasm32-unknown-unknown, wasm32-wasip1
@@ -35,7 +35,7 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
       - run: cargo build --locked --target wasm32-wasip1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.25.6'
           cache: false
@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
       # No toolchain input: the action installs the version pinned in rust-toolchain.toml.
       - name: Install Rust from rust-toolchain.toml
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       # The mage golden replay runs in the tests-go-golden-shard jobs.
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       # No toolchain input: the action installs the version pinned in rust-toolchain.toml.
       - name: Install Rust from rust-toolchain.toml
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       # test -x fails unless cargo names exactly one classes executable.
